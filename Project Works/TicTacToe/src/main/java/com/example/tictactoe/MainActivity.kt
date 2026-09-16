@@ -44,6 +44,34 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// All 8 possible winning lines on a 3x3 board, expressed as board indices (0..8)
+val WINNING_LINES = listOf(
+    listOf(0, 1, 2), // top row
+    listOf(3, 4, 5), // middle row
+    listOf(6, 7, 8), // bottom row
+    listOf(0, 3, 6), // left column
+    listOf(1, 4, 7), // middle column
+    listOf(2, 5, 8), // right column
+    listOf(0, 4, 8), // diagonal top-left to bottom-right
+    listOf(2, 4, 6)  // diagonal top-right to bottom-left
+)
+
+// Checks the board for a winner. Returns "X", "O", or null if there is no winner yet.
+fun checkWinner(board: List<String>): String? {
+    for (line in WINNING_LINES) {
+        val (a, b, c) = line
+        if (board[a].isNotEmpty() && board[a] == board[b] && board[b] == board[c]) {
+            return board[a] // "X" or "O" — whichever filled that line
+        }
+    }
+    return null
+}
+
+// True when every cell is filled and nobody has won — i.e. a draw/tie.
+fun isBoardFull(board: List<String>): Boolean {
+    return board.none { it.isEmpty() }
+}
+
 @Composable
 fun TicTacToeApp(modifier: Modifier = Modifier) {
     var board by remember {
@@ -52,6 +80,11 @@ fun TicTacToeApp(modifier: Modifier = Modifier) {
     var currentPlayer by remember {
         mutableStateOf("X") // Keeps track of whose turn it is
     }
+
+    // Recomputed every time the board changes — no separate state needed for these
+    val winner = checkWinner(board)
+    val isDraw = winner == null && isBoardFull(board)
+    val isGameOver = winner != null || isDraw
 
     Column(
         modifier = modifier
@@ -67,8 +100,14 @@ fun TicTacToeApp(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        // Status text changes depending on whether someone won, it's a draw, or play continues
+        val statusText = when {
+            winner != null -> "$winner wins!"
+            isDraw -> "It's a draw!"
+            else -> "$currentPlayer's turn"
+        }
         Text(
-            text = "$currentPlayer's turn",
+            text = statusText,
             fontSize = 20.sp
         )
 
@@ -76,6 +115,7 @@ fun TicTacToeApp(modifier: Modifier = Modifier) {
 
         TicTacToeBoard(
             board = board,
+            isGameOver = isGameOver,
             onCellClick = { index ->
                 board = board.toMutableList().also {
                     it[index] = currentPlayer // Put X or O into the clicked cell
@@ -101,6 +141,7 @@ fun TicTacToeApp(modifier: Modifier = Modifier) {
 @Composable
 fun TicTacToeBoard(
     board: List<String>,
+    isGameOver: Boolean,
     onCellClick: (Int) -> Unit
 ) {
     Column {
@@ -112,7 +153,8 @@ fun TicTacToeBoard(
                     TicTacToeCell(
                         value = board[index],
                         onClick = {
-                            if (board[index] == "") {
+                            // Ignore taps on filled cells, and ignore all taps once the game is over
+                            if (board[index] == "" && !isGameOver) {
                                 onCellClick(index) // Tell the app which cell was clicked
                             }
                         }
